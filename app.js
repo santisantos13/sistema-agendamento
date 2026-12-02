@@ -426,7 +426,7 @@ document.querySelector('#formulario').addEventListener('submit', async (evento) 
   mostrarConfirmacao(nome);
 });
 
-// Tela final + link do WhatsApp
+// Tela final + botão opcional do WhatsApp
 function mostrarConfirmacao(nome) {
   const dia = horarioEscolhido.toLocaleDateString('pt-BR', {
     weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo'
@@ -442,12 +442,8 @@ function mostrarConfirmacao(nome) {
   document.querySelector('#botao-whatsapp').href = link;
 
   mostrarTela('tela-sucesso');
-
-  // Abre o WhatsApp sozinho depois de 1,5 s (dá tempo de ver a confirmação).
-  // O botão continua na tela como plano B, caso o navegador bloqueie.
-  setTimeout(() => {
-    window.location.href = link;
-  }, 1000);
+  // O barbeiro já é avisado pelo Telegram (gatilho no banco).
+  // O WhatsApp agora é opcional: só abre se o cliente tocar no botão.
 }
 
 // Começa aqui
