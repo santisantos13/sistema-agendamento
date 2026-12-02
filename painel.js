@@ -45,6 +45,8 @@ async function abrirPainel(usuario) {
   mostrarTela('tela-painel');
   carregarAgenda();
   carregarServicos();
+  carregarSemana();
+  carregarFolgas();
 }
 
 function mostrarErro(texto) {
@@ -334,5 +336,197 @@ document.querySelector('#botao-novo-servico').addEventListener('click', () => {
   lista.appendChild(form);
   form.elements.nome.focus();
 });
+
+// ===== HORÁRIOS DE TRABALHO =====
+
+// Índice = número do dia no banco (0 = domingo ... 6 = sábado)
+const NOMES_DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+// Dias que já existem no banco (para saber se é update, insert ou delete)
+let diasSalvos = [];
+
+async function carregarSemana() {
+  const { data: horarios, error } = await db
+    .from('horarios_trabalho')
+    .select('dia_semana, hora_inicio, ultimo_inicio')
+    .eq('estabelecimento_id', estabelecimento.id);
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  diasSalvos = horarios.map((h) => h.dia_semana);
+
+  const lista = document.querySelector('#lista-semana');
+  lista.innerHTML = `
+    <div class="dia-semana-linha dia-semana-cabecalho">
+      <span>Dia</span><span>Abre às</span><span>Último início</span>
+    </div>`;
+
+  NOMES_DIAS.forEach((nome, numero) => {
+    // .find = procura o horário deste dia (undefined se estiver fechado)
+    const horario = horarios.find((h) => h.dia_semana === numero);
+
+    const linha = document.createElement('div');
+    linha.className = 'dia-semana-linha';
+    linha.dataset.dia = numero;
+    linha.innerHTML = `
+      <label class="form-check"><input type="checkbox" class="dia-aberto"> ${nome}</label>
+      <input type="time" class="dia-inicio" step="1800">
+      <input type="time" class="dia-ultimo" step="1800">`;
+
+    const aberto = linha.querySelector('.dia-aberto');
+    const inicio = linha.querySelector('.dia-inicio');
+    const ultimo = linha.querySelector('.dia-ultimo');
+
+    // O banco devolve "09:00:00"; o campo de hora quer "09:00" (.slice(0, 5) = 5 primeiros caracteres)
+    aberto.checked = Boolean(horario);
+    inicio.value = horario ? horario.hora_inicio.slice(0, 5) : '09:00';
+    ultimo.value = horario ? horario.ultimo_inicio.slice(0, 5) : '20:00';
+
+    // Dia fechado: horas ficam desativadas
+    const atualizar = () => {
+      inicio.disabled = !aberto.checked;
+      ultimo.disabled = !aberto.checked;
+    };
+    aberto.addEventListener('change', atualizar);
+    atualizar();
+
+    lista.appendChild(linha);
+  });
+}
+
+document.querySelector('#form-semana').addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  const status = document.querySelector('#semana-status');
+  status.className = 'form-status';
+  status.textContent = 'Salvando...';
+
+  // Uma "tarefa" (pedido ao banco) para cada dia que mudou
+  const tarefas = [];
+
+  for (const linha of document.querySelectorAll('#lista-semana [data-dia]')) {
+    const dia = Number(linha.dataset.dia);
+    const aberto = linha.querySelector('.dia-aberto').checked;
+    const inicio = linha.querySelector('.dia-inicio').value;
+    const ultimo = linha.querySelector('.dia-ultimo').value;
+    const jaExiste = diasSalvos.includes(dia);
+
+    if (aberto && inicio > ultimo) {
+      status.className = 'form-status erro';
+      status.textContent = `${NOMES_DIAS[dia]}: o último início não pode ser antes da abertura.`;
+      return;
+    }
+
+    const doDia = (consulta) => consulta.eq('estabelecimento_id', estabelecimento.id).eq('dia_semana', dia);
+
+    if (aberto && jaExiste) {
+      tarefas.push(doDia(db.from('horarios_trabalho').update({ hora_inicio: inicio, ultimo_inicio: ultimo })));
+    } else if (aberto && !jaExiste) {
+      tarefas.push(db.from('horarios_trabalho').insert({
+        estabelecimento_id: estabelecimento.id, dia_semana: dia, hora_inicio: inicio, ultimo_inicio: ultimo
+      }));
+    } else if (!aberto && jaExiste) {
+      tarefas.push(doDia(db.from('horarios_trabalho').delete()));
+    }
+  }
+
+  // Promise.all = manda todos os pedidos juntos e espera todos terminarem
+  const respostas = await Promise.all(tarefas);
+  const falhou = respostas.find((r) => r.error);
+
+  if (falhou) {
+    console.error(falhou.error);
+    status.className = 'form-status erro';
+    status.textContent = 'Erro ao salvar.';
+    return;
+  }
+
+  status.textContent = '✓ Salvo';
+  carregarSemana(); // atualiza a lista "diasSalvos"
+});
+
+// ===== FOLGAS =====
+
+async function carregarFolgas() {
+  const lista = document.querySelector('#lista-folgas');
+
+  // Só as folgas de hoje em diante (as antigas não interessam mais)
+  const { data: folgas, error } = await db
+    .from('folgas')
+    .select('data, motivo')
+    .eq('estabelecimento_id', estabelecimento.id)
+    .gte('data', isoDia(new Date()))
+    .order('data');
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  if (folgas.length === 0) {
+    lista.innerHTML = '<p class="aviso">Nenhuma folga marcada.</p>';
+    return;
+  }
+
+  lista.innerHTML = '';
+  folgas.forEach((folga) => {
+    const item = document.createElement('div');
+    item.className = 'folga';
+    item.innerHTML = `<div><strong></strong><br><span></span></div>
+      <button class="botao-cancelar">Remover</button>`;
+
+    // T12:00 = meio-dia, para o fuso não "voltar" a data um dia
+    item.querySelector('strong').textContent = new Date(`${folga.data}T12:00:00`)
+      .toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    item.querySelector('span').textContent = folga.motivo || 'Sem motivo';
+    item.querySelector('button').addEventListener('click', () => removerFolga(folga.data));
+
+    lista.appendChild(item);
+  });
+}
+
+document.querySelector('#form-folga').addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  const form = evento.target;
+  const status = document.querySelector('#folga-status');
+  status.className = 'form-status';
+
+  const { error } = await db.from('folgas').insert({
+    estabelecimento_id: estabelecimento.id,
+    data: form.elements.data.value,
+    motivo: form.elements.motivo.value.trim() || null,
+  });
+
+  if (error) {
+    console.error(error);
+    status.className = 'form-status erro';
+    // 23505 = código do Postgres para "valor repetido" (a regra unique)
+    status.textContent = error.code === '23505' ? 'Essa data já é folga.' : 'Erro ao salvar.';
+    return;
+  }
+
+  form.reset(); // limpa os campos
+  status.textContent = '✓ Folga adicionada';
+  carregarFolgas();
+});
+
+async function removerFolga(data) {
+  if (!confirm('Remover esta folga? O dia volta a aceitar agendamentos.')) return;
+
+  const { error } = await db
+    .from('folgas')
+    .delete()
+    .eq('estabelecimento_id', estabelecimento.id)
+    .eq('data', data);
+
+  if (error) {
+    console.error(error);
+    alert('Não foi possível remover.');
+    return;
+  }
+  carregarFolgas();
+}
 
 iniciar();

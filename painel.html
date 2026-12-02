@@ -57,6 +57,7 @@
     <nav class="abas">
       <button class="aba ativa" data-aba="secao-agenda">📅 Agenda</button>
       <button class="aba" data-aba="secao-servicos">✂️ Serviços</button>
+      <button class="aba" data-aba="secao-horarios">🕘 Horários</button>
     </nav>
 
     <div class="tela-corpo">
@@ -82,6 +83,41 @@
         <!-- O JS coloca aqui um formulário para cada serviço -->
         <div class="lista-editar" id="lista-editar-servicos"></div>
         <button class="botao-secundario" id="botao-novo-servico">+ Novo serviço</button>
+      </section>
+
+      <!-- ===== SEÇÃO: HORÁRIOS E FOLGAS ===== -->
+      <section class="secao escondido" id="secao-horarios">
+        <h3 class="secao-titulo">Dias de trabalho</h3>
+        <p class="tela-subtitulo">Marque os dias abertos. "Último início" é o último horário que o cliente pode marcar.</p>
+
+        <form class="form-editar" id="form-semana">
+          <!-- O JS coloca aqui uma linha para cada dia da semana -->
+          <div id="lista-semana"></div>
+          <div class="form-rodape">
+            <button type="submit" class="botao-principal">Salvar horários</button>
+            <span class="form-status" id="semana-status"></span>
+          </div>
+        </form>
+
+        <h3 class="secao-titulo">Folgas</h3>
+        <p class="tela-subtitulo">Dias em que a barbearia não abre (feriado, viagem...).</p>
+
+        <form class="form-editar" id="form-folga">
+          <div class="form-linha folga-linha">
+            <label class="mini-campo">Data
+              <input name="data" type="date" required>
+            </label>
+            <label class="mini-campo">Motivo (opcional)
+              <input name="motivo" maxlength="60" placeholder="Ex.: feriado">
+            </label>
+          </div>
+          <div class="form-rodape">
+            <button type="submit" class="botao-principal">Adicionar folga</button>
+            <span class="form-status" id="folga-status"></span>
+          </div>
+        </form>
+
+        <div class="lista-editar" id="lista-folgas"></div>
       </section>
     </div>
   </section>
