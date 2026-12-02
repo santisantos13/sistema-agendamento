@@ -364,7 +364,7 @@ async function carregarHorarios(dia) {
     const botao = document.createElement('button');
     botao.className = 'horario';
     const fim = new Date(horario.getTime() + duracao);
-    botao.textContent = `${formatarHora(horario)} – ${formatarHora(fim)}`; // ex.: "11:00 – 12:00"
+    botao.textContent = formatarHora(horario); // ex.: "11:00" (o horário de término aparece no resumo)
 
     botao.addEventListener('click', () => {
       document.querySelectorAll('.horario').forEach((b) => b.classList.remove('selecionado'));

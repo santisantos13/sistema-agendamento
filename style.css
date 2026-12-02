@@ -294,12 +294,17 @@ button {
   color: var(--texto-suave);
 }
 
-/* ===== Horários (lista vertical) =====
-   <button class="horario">11:00 – 12:00</button> */
+/* ===== Horários (grade de 3 colunas) =====
+   <button class="horario">11:00</button> */
 .lista-horarios {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
+}
+
+/* O aviso "Carregando..." ocupa a linha inteira da grade */
+.lista-horarios .aviso {
+  grid-column: 1 / -1;
 }
 
 .horario {
@@ -610,15 +615,9 @@ button {
     padding: 16px 32px 28px;
   }
 
-  /* Horários em 2 colunas: aproveita a largura do PC */
+  /* Horários em 4 colunas: aproveita a largura do PC */
   .lista-horarios {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-
-  /* O aviso "Carregando..." ocupa as 2 colunas */
-  .lista-horarios .aviso {
-    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, 1fr);
   }
 
   /* No PC o quadradinho ficaria enorme: altura fixa e menor */
@@ -650,4 +649,98 @@ button {
 /* No login, o rodapé escuro vira formulário: deixa o texto dos campos escuro */
 #form-login .campo {
   text-align: left;
+}
+/* ----- Agenda do dia ----- */
+.agenda-dia {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.agenda-dia h3 {
+  font-size: 1.1rem;
+}
+
+.agenda-dia h3::first-letter {
+  text-transform: uppercase;
+}
+
+.agenda-hoje {
+  background: none;
+  border: none;
+  color: var(--dourado);
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+
+.lista-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Um cartão por agendamento:
+   <div class="agendamento">
+     <div class="agendamento-hora">09:00<span>10:00</span></div>
+     <div class="agendamento-info">nome, serviço, WhatsApp</div>
+     <button class="botao-cancelar">Cancelar</button>
+   </div> */
+.agendamento {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  background: var(--cartao);
+  border-radius: var(--raio);
+  border-left: 4px solid var(--dourado);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.agendamento-hora {
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+  font-size: 1.1rem;
+  min-width: 56px;
+}
+
+.agendamento-hora span {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.agendamento-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agendamento-info a {
+  color: var(--whatsapp);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.botao-cancelar {
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid var(--erro);
+  color: var(--erro);
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+/* Cancelado: fica apagado e riscado */
+.agendamento.cancelado {
+  opacity: 0.5;
+  border-left-color: var(--borda);
+}
+
+.agendamento.cancelado .agendamento-hora {
+  text-decoration: line-through;
 }

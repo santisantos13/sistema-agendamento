@@ -54,7 +54,18 @@
     </div>
 
     <div class="tela-corpo">
-      <p class="aviso">A agenda vai aparecer aqui no próximo passo.</p>
+      <!-- Navegação de dias: ‹ quarta-feira, 2 de dezembro › -->
+      <div class="agenda-dia">
+        <button class="calendario-seta" id="dia-anterior" aria-label="Dia anterior">‹</button>
+        <div>
+          <h3 id="agenda-titulo">...</h3>
+          <button class="agenda-hoje" id="botao-hoje">Voltar para hoje</button>
+        </div>
+        <button class="calendario-seta" id="dia-seguinte" aria-label="Próximo dia">›</button>
+      </div>
+
+      <!-- O JS coloca aqui um cartão para cada agendamento -->
+      <div class="lista-agenda" id="lista-agenda"></div>
     </div>
   </section>
 </body>
