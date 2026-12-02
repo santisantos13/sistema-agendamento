@@ -744,3 +744,112 @@ button {
 .agendamento.cancelado .agendamento-hora {
   text-decoration: line-through;
 }
+
+/* ----- Abas do painel ----- */
+.abas {
+  display: flex;
+  gap: 8px;
+  padding: 0 20px 12px;
+}
+
+.aba {
+  flex: 1;
+  padding: 10px;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 999px; /* formato de pílula */
+  color: var(--texto);
+}
+
+.aba.ativa {
+  background: var(--escuro);
+  border-color: var(--escuro);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ----- Editar serviços ----- */
+.lista-editar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.form-editar {
+  background: var(--cartao);
+  border-radius: var(--raio);
+  padding: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-editar.inativo {
+  opacity: 0.6;
+}
+
+/* Rótulo em cima, campo embaixo */
+.mini-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.mini-campo input {
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  font-size: 1rem;
+  color: var(--texto);
+  width: 100%;
+}
+
+.mini-campo input:focus {
+  outline: none;
+  border-color: var(--dourado);
+}
+
+/* Duração, preço e posição lado a lado */
+.form-linha {
+  display: grid;
+  grid-template-columns: 1fr 1fr 80px;
+  gap: 10px;
+}
+
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--dourado);
+}
+
+.form-rodape {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-rodape .botao-principal {
+  width: auto;
+  padding: 10px 24px;
+  font-size: 0.95rem;
+}
+
+.form-status {
+  font-size: 0.9rem;
+  color: var(--sucesso);
+}
+
+.form-status.erro {
+  color: var(--erro);
+  margin: 0;
+}

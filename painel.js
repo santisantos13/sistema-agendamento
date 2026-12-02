@@ -44,6 +44,7 @@ async function abrirPainel(usuario) {
   document.querySelector('#painel-nome').textContent = estabelecimento.nome;
   mostrarTela('tela-painel');
   carregarAgenda();
+  carregarServicos();
 }
 
 function mostrarErro(texto) {
@@ -203,5 +204,135 @@ async function cancelar(ag) {
 
   carregarAgenda(); // recarrega a lista já atualizada
 }
+
+// ===== ABAS =====
+// Cada aba tem data-aba="id-da-seção". Clicou: mostra aquela seção e esconde as outras.
+document.querySelectorAll('.aba').forEach((aba) => {
+  aba.addEventListener('click', () => {
+    document.querySelectorAll('.aba').forEach((a) => a.classList.remove('ativa'));
+    document.querySelectorAll('.secao').forEach((secao) => secao.classList.add('escondido'));
+
+    aba.classList.add('ativa');
+    document.querySelector(`#${aba.dataset.aba}`).classList.remove('escondido');
+  });
+});
+
+// ===== SERVIÇOS =====
+
+async function carregarServicos() {
+  const lista = document.querySelector('#lista-editar-servicos');
+  lista.innerHTML = '<p class="aviso">Carregando serviços...</p>';
+
+  // O dono vê também os inativos (a regra de RLS do dono permite)
+  const { data: servicos, error } = await db
+    .from('servicos')
+    .select('id, nome, duracao_minutos, preco, ordem, ativo')
+    .eq('estabelecimento_id', estabelecimento.id)
+    .order('ordem');
+
+  if (error) {
+    console.error(error);
+    lista.innerHTML = '<p class="erro">Erro ao carregar os serviços.</p>';
+    return;
+  }
+
+  lista.innerHTML = '';
+  servicos.forEach((servico) => lista.appendChild(criarFormServico(servico)));
+}
+
+// Monta o formulário de UM serviço. Sem "servico.id" = serviço novo.
+function criarFormServico(servico) {
+  const form = document.createElement('form');
+  form.className = 'form-editar';
+  form.innerHTML = `
+    <label class="mini-campo">Nome
+      <input name="nome" required maxlength="60">
+    </label>
+    <div class="form-linha">
+      <label class="mini-campo">Duração (min)
+        <input name="duracao" type="number" min="5" step="5" required>
+      </label>
+      <label class="mini-campo">Preço (R$)
+        <input name="preco" type="number" min="0" step="0.01" placeholder="a consultar">
+      </label>
+      <label class="mini-campo">Posição
+        <input name="ordem" type="number" min="1" required>
+      </label>
+    </div>
+    <label class="form-check">
+      <input name="ativo" type="checkbox"> Aparece no site
+    </label>
+    <div class="form-rodape">
+      <button type="submit" class="botao-principal">Salvar</button>
+      <span class="form-status"></span>
+    </div>`;
+
+  // Preenche com .value (seguro, igual ao textContent)
+  form.elements.nome.value = servico.nome;
+  form.elements.duracao.value = servico.duracao_minutos;
+  form.elements.preco.value = servico.preco ?? ''; // ?? = se for null, usa ''
+  form.elements.ordem.value = servico.ordem;
+  form.elements.ativo.checked = servico.ativo;
+  if (!servico.ativo) form.classList.add('inativo');
+
+  form.addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    salvarServico(form, servico);
+  });
+
+  return form;
+}
+
+async function salvarServico(form, servico) {
+  const status = form.querySelector('.form-status');
+  const botao = form.querySelector('button');
+  botao.disabled = true;
+  status.className = 'form-status';
+  status.textContent = 'Salvando...';
+
+  // Os dados como o banco espera (Number() transforma o texto do campo em número)
+  const dados = {
+    nome: form.elements.nome.value.trim(),
+    duracao_minutos: Number(form.elements.duracao.value),
+    preco: form.elements.preco.value === '' ? null : Number(form.elements.preco.value),
+    ordem: Number(form.elements.ordem.value),
+    ativo: form.elements.ativo.checked,
+  };
+
+  let resposta;
+  if (servico.id) {
+    // Já existe: atualiza (update)
+    resposta = await db.from('servicos').update(dados).eq('id', servico.id);
+  } else {
+    // Novo: cria (insert) e pega o id que o banco gerou
+    resposta = await db
+      .from('servicos')
+      .insert({ ...dados, estabelecimento_id: estabelecimento.id })
+      .select('id')
+      .single();
+    if (!resposta.error) servico.id = resposta.data.id; // a partir de agora, é update
+  }
+
+  botao.disabled = false;
+
+  if (resposta.error) {
+    console.error(resposta.error);
+    status.className = 'form-status erro';
+    status.textContent = 'Erro ao salvar.';
+    return;
+  }
+
+  form.classList.toggle('inativo', !dados.ativo);
+  status.textContent = '✓ Salvo';
+}
+
+// Botão "+ Novo serviço": um formulário em branco no fim da lista
+document.querySelector('#botao-novo-servico').addEventListener('click', () => {
+  const lista = document.querySelector('#lista-editar-servicos');
+  const proximaPosicao = lista.children.length + 1;
+  const form = criarFormServico({ nome: '', duracao_minutos: 30, preco: null, ordem: proximaPosicao, ativo: true });
+  lista.appendChild(form);
+  form.elements.nome.focus();
+});
 
 iniciar();

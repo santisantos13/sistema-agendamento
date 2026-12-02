@@ -53,19 +53,36 @@
       <button class="botao-voltar" id="botao-sair">Sair</button>
     </div>
 
-    <div class="tela-corpo">
-      <!-- Navegação de dias: ‹ quarta-feira, 2 de dezembro › -->
-      <div class="agenda-dia">
-        <button class="calendario-seta" id="dia-anterior" aria-label="Dia anterior">‹</button>
-        <div>
-          <h3 id="agenda-titulo">...</h3>
-          <button class="agenda-hoje" id="botao-hoje">Voltar para hoje</button>
-        </div>
-        <button class="calendario-seta" id="dia-seguinte" aria-label="Próximo dia">›</button>
-      </div>
+    <!-- Abas: cada botão mostra uma seção (data-aba = id da seção) -->
+    <nav class="abas">
+      <button class="aba ativa" data-aba="secao-agenda">📅 Agenda</button>
+      <button class="aba" data-aba="secao-servicos">✂️ Serviços</button>
+    </nav>
 
-      <!-- O JS coloca aqui um cartão para cada agendamento -->
-      <div class="lista-agenda" id="lista-agenda"></div>
+    <div class="tela-corpo">
+      <!-- ===== SEÇÃO: AGENDA ===== -->
+      <section class="secao" id="secao-agenda">
+        <!-- Navegação de dias: ‹ quarta-feira, 2 de dezembro › -->
+        <div class="agenda-dia">
+          <button class="calendario-seta" id="dia-anterior" aria-label="Dia anterior">‹</button>
+          <div>
+            <h3 id="agenda-titulo">...</h3>
+            <button class="agenda-hoje" id="botao-hoje">Voltar para hoje</button>
+          </div>
+          <button class="calendario-seta" id="dia-seguinte" aria-label="Próximo dia">›</button>
+        </div>
+
+        <!-- O JS coloca aqui um cartão para cada agendamento -->
+        <div class="lista-agenda" id="lista-agenda"></div>
+      </section>
+
+      <!-- ===== SEÇÃO: SERVIÇOS ===== -->
+      <section class="secao escondido" id="secao-servicos">
+        <p class="tela-subtitulo">Edite e toque em Salvar. A posição define a ordem no site.</p>
+        <!-- O JS coloca aqui um formulário para cada serviço -->
+        <div class="lista-editar" id="lista-editar-servicos"></div>
+        <button class="botao-secundario" id="botao-novo-servico">+ Novo serviço</button>
+      </section>
     </div>
   </section>
 </body>
