@@ -9,11 +9,17 @@
   <link rel="stylesheet" href="style.css">
 
   <!-- "defer": baixa agora, mas só executa depois que a página foi montada -->
+  <!-- Tema claro/escuro: sem defer, para aplicar antes da página aparecer -->
+  <script src="tema.js"></script>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="app.js" defer></script>
 </head>
 
 <body>
+  <!-- Botão flutuante de modo claro/escuro (a lógica está no tema.js) -->
+  <button class="botao-tema botao-tema-flutuante" aria-label="Alternar modo claro/escuro" title="Modo claro/escuro"><svg class="icone icone-lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><svg class="icone icone-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+
   <!-- ===== TELA 1: INÍCIO ===== -->
   <section class="tela tela-escura ativa" id="tela-inicio">
     <div class="inicio-conteudo">

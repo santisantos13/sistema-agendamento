@@ -225,7 +225,7 @@ document.querySelector('#mes-seguinte').addEventListener('click', () => {
 async function carregar() {
   const { data, error } = await db
     .from('estabelecimentos')
-    .select('id, nome, whatsapp, intervalo_minutos')
+    .select('id, nome, whatsapp, intervalo_minutos, cor')
     .eq('slug', slug)
     .single();
 
@@ -236,6 +236,7 @@ async function carregar() {
   }
 
   estabelecimento = data;
+  document.documentElement.dataset.cor = estabelecimento.cor || 'vermelho'; // cor escolhida pelo barbeiro
   document.querySelector('#titulo').textContent = estabelecimento.nome;
   document.querySelector('#botao-comecar').disabled = false; // libera o "Agendar agora"
 

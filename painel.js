@@ -3,6 +3,12 @@ const SUPABASE_URL = 'https://vdtjxggeydahypakbjuk.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_-6bDgGkCzH7D-P_A4KRCyQ_QEa4dSsR';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+// Ícone de balão de conversa (SVG = desenho feito com código, fica nítido em qualquer tamanho)
+const ICONE_CHAT = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 0 1-.9-3.8 8.4 8.4 0 0 1 8.4-8.5 8.4 8.4 0 0 1 8.6 8.5z"/></svg>';
+
+const ICONE_CALENDARIO = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+const ICONE_LIXEIRA = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>';
+
 // Barbearia do dono que está logado
 let estabelecimento = null;
 
@@ -28,20 +34,30 @@ async function iniciar() {
 async function abrirPainel(usuario) {
   const { data, error } = await db
     .from('estabelecimentos')
-    .select('id, nome, slug')
+    .select('id, nome, slug, cor')
     .eq('dono_id', usuario.id)
     .single();
 
   if (error) {
     console.error(error);
     await db.auth.signOut();
-    mostrarErro('Este usuário não é dono de nenhuma barbearia.');
+    // PGRST116 = "nenhuma linha encontrada": o usuário não é dono de nenhuma barbearia.
+    // Qualquer outro erro é problema na consulta (ex.: coluna que não existe no banco).
+    mostrarErro(error.code === 'PGRST116'
+      ? 'Este usuário não é dono de nenhuma barbearia.'
+      : `Erro ao carregar a barbearia: ${error.message}`);
     mostrarTela('tela-login');
     return;
   }
 
   estabelecimento = data;
   document.querySelector('#painel-nome').textContent = estabelecimento.nome;
+
+  aplicarCor(estabelecimento.cor);
+
+  // Perfil: e-mail de quem entrou e a inicial da barbearia no avatar
+  document.querySelectorAll('.perfil-email').forEach((el) => (el.textContent = usuario.email));
+  document.querySelector('#perfil-avatar').textContent = estabelecimento.nome.charAt(0).toUpperCase();
   mostrarTela('tela-painel');
   carregarAgenda();
   carregarServicos();
@@ -81,8 +97,58 @@ document.querySelector('#form-login').addEventListener('submit', async (evento) 
   await abrirPainel(data.user);
 });
 
+// Olhinho da senha: troca o tipo do campo entre "password" (bolinhas) e "text" (visível)
+document.querySelector('#botao-ver-senha').addEventListener('click', (evento) => {
+  evento.preventDefault(); // o botão está dentro de um <label>: evita efeitos extras
+  const campo = document.querySelector('#login-senha');
+  const botao = evento.currentTarget;
+  const mostrar = campo.type === 'password';
+
+  campo.type = mostrar ? 'text' : 'password';
+  botao.classList.toggle('mostrando', mostrar);
+  botao.setAttribute('aria-label', mostrar ? 'Esconder senha' : 'Mostrar senha');
+  botao.title = botao.getAttribute('aria-label');
+  campo.focus(); // continua digitando de onde parou
+});
+
 // Botão Sair
+// ===== COR DO SITE =====
+// Aplica a cor (o CSS faz o resto) e marca a bolinha escolhida
+function aplicarCor(cor) {
+  document.documentElement.dataset.cor = cor || 'vermelho';
+  document.querySelectorAll('.cor-opcao').forEach((bolinha) => {
+    bolinha.classList.toggle('ativa', bolinha.dataset.cor === document.documentElement.dataset.cor);
+  });
+}
+
+document.querySelectorAll('.cor-opcao').forEach((bolinha) => {
+  bolinha.addEventListener('click', async () => {
+    const corAnterior = estabelecimento.cor;
+    aplicarCor(bolinha.dataset.cor); // muda na hora, sem esperar o banco
+
+    const { error } = await db
+      .from('estabelecimentos')
+      .update({ cor: bolinha.dataset.cor })
+      .eq('id', estabelecimento.id);
+
+    if (error) {
+      console.error(error);
+      aplicarCor(corAnterior); // deu erro: volta a cor de antes
+      alert('Não foi possível salvar a cor.');
+      return;
+    }
+    estabelecimento.cor = bolinha.dataset.cor;
+  });
+});
+
+// Fecha o menu do perfil ao clicar fora dele
+document.addEventListener('click', (evento) => {
+  const perfil = document.querySelector('#perfil');
+  if (perfil.open && !perfil.contains(evento.target)) perfil.open = false;
+});
+
 document.querySelector('#botao-sair').addEventListener('click', async () => {
+  document.querySelector('#perfil').open = false;
   await db.auth.signOut();
   document.querySelector('#login-senha').value = '';
   mostrarTela('tela-login');
@@ -117,6 +183,10 @@ document.querySelector('#botao-hoje').addEventListener('click', () => {
 });
 
 async function carregarAgenda() {
+  // O calendário acompanha o dia escolhido (se mudou de mês, mostra o mês novo)
+  mesAgenda = new Date(diaAgenda.getFullYear(), diaAgenda.getMonth(), 1);
+  desenharCalendarioAgenda();
+
   const lista = document.querySelector('#lista-agenda');
   lista.innerHTML = '<p class="aviso">Carregando agenda...</p>';
 
@@ -131,7 +201,7 @@ async function carregarAgenda() {
 
   const { data: agendamentos, error } = await db
     .from('agendamentos')
-    .select('id, inicio, fim, nome_cliente, telefone, status, servicos(nome)') // servicos(nome) = "junta" o nome do serviço
+    .select('id, inicio, fim, nome_cliente, telefone, status, servicos(nome, preco)') // servicos(...) = "junta" dados do serviço
     .eq('estabelecimento_id', estabelecimento.id)
     .gte('inicio', `${dia}T00:00:00-03:00`)            // a partir de 00:00 deste dia
     .lt('inicio', `${isoDia(amanha)}T00:00:00-03:00`)  // antes de 00:00 do dia seguinte
@@ -143,13 +213,118 @@ async function carregarAgenda() {
     return;
   }
 
+  atualizarResumo(agendamentos);
+
   if (agendamentos.length === 0) {
-    lista.innerHTML = '<p class="aviso">Nenhum agendamento neste dia.</p>';
+    lista.innerHTML = `
+      <div class="agenda-vazia">
+        ${ICONE_CALENDARIO}
+        <strong>Nenhum agendamento neste dia</strong>
+        <span>Quando um cliente marcar pelo site, ele aparece aqui.</span>
+      </div>`;
     return;
   }
 
   lista.innerHTML = '';
   agendamentos.forEach((ag) => lista.appendChild(criarCartao(ag)));
+}
+
+// ===== RESUMO DO DIA (os 4 cartões do topo) =====
+async function atualizarResumo(agendamentos) {
+  const confirmados = agendamentos.filter((ag) => ag.status === 'confirmado');
+
+  // 1) Quantos no dia
+  document.querySelector('#kpi-dia').textContent = confirmados.length;
+
+  // 2) Próximo cliente: o primeiro que ainda não começou (se o dia for hoje)
+  const agora = new Date();
+  const proximo = confirmados.find((ag) => new Date(ag.inicio) > agora);
+  document.querySelector('#kpi-proximo').textContent = proximo ? formatarHora(proximo.inicio) : '–';
+  document.querySelector('#kpi-proximo-nome').textContent = proximo ? proximo.nome_cliente : 'Ninguém mais neste dia';
+
+  // 3) Previsão em R$: soma os preços (reduce = "acumula" um valor percorrendo a lista)
+  const total = confirmados.reduce((soma, ag) => soma + Number(ag.servicos.preco || 0), 0);
+  document.querySelector('#kpi-valor').textContent =
+    total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  // 4) Na semana (domingo a sábado da semana do dia escolhido)
+  const domingo = new Date(diaAgenda.getFullYear(), diaAgenda.getMonth(), diaAgenda.getDate() - diaAgenda.getDay());
+  const proximoDomingo = new Date(domingo.getFullYear(), domingo.getMonth(), domingo.getDate() + 7);
+  const { count } = await db
+    .from('agendamentos')
+    .select('id', { count: 'exact', head: true }) // só conta, não traz as linhas
+    .eq('estabelecimento_id', estabelecimento.id)
+    .eq('status', 'confirmado')
+    .gte('inicio', `${isoDia(domingo)}T00:00:00-03:00`)
+    .lt('inicio', `${isoDia(proximoDomingo)}T00:00:00-03:00`);
+  document.querySelector('#kpi-semana').textContent = count ?? '–';
+}
+
+// ===== CALENDÁRIO DA AGENDA =====
+
+// Mês que o calendário está mostrando (sempre o dia 1 daquele mês)
+let mesAgenda = new Date();
+
+document.querySelector('#agenda-mes-anterior').addEventListener('click', () => {
+  mesAgenda.setMonth(mesAgenda.getMonth() - 1);
+  desenharCalendarioAgenda();
+});
+
+document.querySelector('#agenda-mes-seguinte').addEventListener('click', () => {
+  mesAgenda.setMonth(mesAgenda.getMonth() + 1);
+  desenharCalendarioAgenda();
+});
+
+async function desenharCalendarioAgenda() {
+  const ano = mesAgenda.getFullYear();
+  const mes = mesAgenda.getMonth(); // 0 = janeiro ... 11 = dezembro
+
+  document.querySelector('#agenda-mes-titulo').textContent =
+    mesAgenda.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+  // Busca só o "inicio" dos agendamentos confirmados do mês, para marcar os dias
+  const primeiro = new Date(ano, mes, 1);
+  const proximoMes = new Date(ano, mes + 1, 1);
+  const { data } = await db
+    .from('agendamentos')
+    .select('inicio')
+    .eq('estabelecimento_id', estabelecimento.id)
+    .eq('status', 'confirmado')
+    .gte('inicio', `${isoDia(primeiro)}T00:00:00-03:00`)
+    .lt('inicio', `${isoDia(proximoMes)}T00:00:00-03:00`);
+
+  // Set = lista sem repetição: "2026-12-04", "2026-12-10"...
+  const diasComAgendamento = new Set((data || []).map((ag) => isoDia(new Date(ag.inicio))));
+
+  const grade = document.querySelector('#agenda-calendario-grade');
+  grade.innerHTML = '';
+
+  // Espaços vazios antes do dia 1 (ex.: se o dia 1 cai numa terça, 2 espaços)
+  for (let i = 0; i < primeiro.getDay(); i++) {
+    grade.appendChild(document.createElement('span'));
+  }
+
+  const totalDias = new Date(ano, mes + 1, 0).getDate(); // "dia 0" do mês seguinte = último dia deste
+  const hoje = isoDia(new Date());
+
+  for (let dia = 1; dia <= totalDias; dia++) {
+    const data = new Date(ano, mes, dia);
+    const iso = isoDia(data);
+
+    const botao = document.createElement('button');
+    botao.className = 'cal-dia';
+    botao.textContent = dia;
+    if (iso === hoje) botao.classList.add('hoje');
+    if (iso === isoDia(diaAgenda)) botao.classList.add('selecionado');
+    if (diasComAgendamento.has(iso)) botao.classList.add('tem-agendamento');
+
+    botao.addEventListener('click', () => {
+      diaAgenda = data;
+      carregarAgenda();
+    });
+
+    grade.appendChild(botao);
+  }
 }
 
 // Monta o cartão de um agendamento
@@ -169,7 +344,7 @@ function criarCartao(ag) {
     <div class="agendamento-info">
       <strong class="ag-nome"></strong>
       <span class="ag-servico"></span>
-      <a target="_blank">💬 WhatsApp</a>
+      <a class="ag-whatsapp" target="_blank">${ICONE_CHAT} WhatsApp</a>
     </div>`;
   cartao.querySelector('.ag-nome').textContent = ag.nome_cliente;
   cartao.querySelector('.ag-servico').textContent =
@@ -240,54 +415,213 @@ async function carregarServicos() {
 
   lista.innerHTML = '';
   servicos.forEach((servico) => lista.appendChild(criarFormServico(servico)));
+  atualizarPosicoes();
 }
 
-// Monta o formulário de UM serviço. Sem "servico.id" = serviço novo.
+// Mostra "1º, 2º..." e desativa a seta de subir do primeiro e a de descer do último
+function atualizarPosicoes() {
+  const cartoes = [...document.querySelector('#lista-editar-servicos').children]; // [...] = vira lista normal
+  cartoes.forEach((cartao, indice) => {
+    cartao.querySelector('.sc-posicao').textContent = `${indice + 1}º`;
+    cartao.querySelector('[data-direcao="-1"]').disabled = indice === 0;
+    cartao.querySelector('[data-direcao="1"]').disabled = indice === cartoes.length - 1;
+  });
+}
+
+// Troca o cartão de lugar com o vizinho de cima (-1) ou de baixo (+1)
+async function moverServico(cartao, direcao) {
+  const lista = document.querySelector('#lista-editar-servicos');
+  const vizinho = direcao < 0 ? cartao.previousElementSibling : cartao.nextElementSibling;
+  if (!vizinho) return;
+
+  // insertBefore(a, b) = coloca "a" logo antes de "b"
+  if (direcao < 0) lista.insertBefore(cartao, vizinho);
+  else lista.insertBefore(vizinho, cartao);
+
+  await salvarOrdem();
+}
+
+// A ordem na tela vira a ordem no banco: 1º, 2º, 3º...
+async function salvarOrdem() {
+  const cartoes = [...document.querySelector('#lista-editar-servicos').children];
+  const tarefas = [];
+
+  cartoes.forEach((cartao, indice) => {
+    const servico = cartao.servico;
+    const novaOrdem = indice + 1;
+    if (servico.ordem === novaOrdem) return; // não mudou: não precisa salvar
+
+    servico.ordem = novaOrdem;
+    if (servico.id) {
+      tarefas.push(db.from('servicos').update({ ordem: novaOrdem }).eq('id', servico.id));
+    }
+  });
+
+  atualizarPosicoes();
+
+  const respostas = await Promise.all(tarefas);
+  const falhou = respostas.find((r) => r.error);
+  if (falhou) {
+    console.error(falhou.error);
+    alert('Não foi possível salvar a nova ordem. Recarregue a página.');
+  }
+}
+
+// "1 hora", "30 min", "1h 30min" (mesma função do app.js)
+function formatarDuracao(minutos) {
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  if (horas === 0) return `${resto} min`;
+  if (resto === 0) return horas === 1 ? '1 hora' : `${horas} horas`;
+  return `${horas}h ${resto}min`;
+}
+
+// "R$ 40,00" ou "a consultar" (mesma função do app.js)
+function formatarPreco(preco) {
+  if (preco === null || preco === '') return 'a consultar';
+  return Number(preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+const ICONE_TESOURA = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>';
+const ICONE_SETA = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+// Monta o cartão de UM serviço. Sem "servico.id" = serviço novo.
+// <details> = elemento do HTML que abre e fecha sozinho ao clicar no <summary>, sem JS!
 function criarFormServico(servico) {
-  const form = document.createElement('form');
-  form.className = 'form-editar';
-  form.innerHTML = `
-    <label class="mini-campo">Nome
-      <input name="nome" required maxlength="60">
-    </label>
-    <div class="form-linha">
-      <label class="mini-campo">Duração (min)
-        <input name="duracao" type="number" min="5" step="5" required>
+  const cartao = document.createElement('details');
+  cartao.className = 'servico-cartao';
+  cartao.innerHTML = `
+    <summary>
+      <span class="servico-cartao-icone">${ICONE_TESOURA}<span class="sc-posicao"></span></span>
+      <span class="servico-cartao-texto">
+        <strong class="sc-nome"></strong>
+        <span class="sc-detalhe"></span>
+      </span>
+      <span class="selo sc-selo"></span>
+      <!-- Setas para mudar a posição na lista do site -->
+      <span class="sc-mover">
+        <button type="button" class="botao-mover" data-direcao="-1" aria-label="Subir" title="Subir na lista"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+        <button type="button" class="botao-mover" data-direcao="1" aria-label="Descer" title="Descer na lista"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </span>
+      <span class="servico-cartao-seta">${ICONE_SETA}</span>
+    </summary>
+
+    <form class="servico-form">
+      <label class="mini-campo">Nome
+        <input name="nome" required maxlength="60">
       </label>
-      <label class="mini-campo">Preço (R$)
-        <input name="preco" type="number" min="0" step="0.01" placeholder="a consultar">
-      </label>
-      <label class="mini-campo">Posição
-        <input name="ordem" type="number" min="1" required>
-      </label>
-    </div>
-    <label class="form-check">
-      <input name="ativo" type="checkbox"> Aparece no site
-    </label>
-    <div class="form-rodape">
-      <button type="submit" class="botao-principal">Salvar</button>
-      <span class="form-status"></span>
-    </div>`;
+      <div class="form-linha">
+        <label class="mini-campo">Duração (min)
+          <input name="duracao" type="number" min="5" step="5" required>
+        </label>
+        <label class="mini-campo">Preço (R$)
+          <input name="preco" type="number" min="0" step="0.01" placeholder="a consultar">
+        </label>
+      </div>
+      <div class="form-rodape">
+        <label class="interruptor">
+          <input name="ativo" type="checkbox">
+          <span class="interruptor-trilho"></span>
+        </label>
+        <span class="interruptor-rotulo">Aparece no site</span>
+        <span class="form-status"></span>
+        <button type="button" class="botao-icone botao-excluir" aria-label="Excluir serviço" title="Excluir serviço">${ICONE_LIXEIRA}</button>
+        <button type="submit" class="botao-principal">Salvar</button>
+      </div>
+    </form>`;
+
+  const form = cartao.querySelector('form');
 
   // Preenche com .value (seguro, igual ao textContent)
   form.elements.nome.value = servico.nome;
   form.elements.duracao.value = servico.duracao_minutos;
   form.elements.preco.value = servico.preco ?? ''; // ?? = se for null, usa ''
-  form.elements.ordem.value = servico.ordem;
   form.elements.ativo.checked = servico.ativo;
-  if (!servico.ativo) form.classList.add('inativo');
+  atualizarResumoServico(cartao, servico);
 
   form.addEventListener('submit', (evento) => {
     evento.preventDefault();
-    salvarServico(form, servico);
+    salvarServico(cartao, servico);
   });
 
-  return form;
+  cartao.querySelector('.botao-excluir').addEventListener('click', () => excluirServico(cartao, servico));
+
+  // Guarda o serviço "dentro" do elemento, para a função de ordem encontrar depois
+  cartao.servico = servico;
+
+  cartao.querySelectorAll('.botao-mover').forEach((botao) => {
+    botao.addEventListener('click', (evento) => {
+      evento.preventDefault(); // não deixa o clique abrir/fechar o cartão
+      moverServico(cartao, Number(botao.dataset.direcao));
+    });
+  });
+
+  return cartao;
 }
 
-async function salvarServico(form, servico) {
+// Exclui o serviço. Se ele já tem agendamentos, NÃO apaga (o histórico quebraria):
+// só oculta do site.
+async function excluirServico(cartao, servico) {
+  const nome = servico.nome || 'este serviço';
+  if (!confirm(`Excluir "${nome}"? Essa ação não pode ser desfeita.`)) return;
+
+  // Serviço novo que nem foi salvo: é só tirar da tela
+  if (!servico.id) {
+    cartao.remove();
+    atualizarPosicoes();
+    return;
+  }
+
+  // Conta quantos agendamentos usam este serviço
+  // (head: true = não traz as linhas, só a contagem)
+  const { count, error: erroContagem } = await db
+    .from('agendamentos')
+    .select('id', { count: 'exact', head: true })
+    .eq('servico_id', servico.id);
+
+  if (erroContagem) {
+    console.error(erroContagem);
+    alert('Não foi possível excluir. Tente de novo.');
+    return;
+  }
+
+  if (count > 0) {
+    await db.from('servicos').update({ ativo: false }).eq('id', servico.id);
+    servico.ativo = false;
+    cartao.querySelector('input[name="ativo"]').checked = false;
+    atualizarResumoServico(cartao, servico);
+    alert(`"${nome}" já tem ${count} agendamento(s) no histórico, então não pode ser apagado.\nEle foi OCULTADO: não aparece mais no site, mas o histórico continua.`);
+    return;
+  }
+
+  const { error } = await db.from('servicos').delete().eq('id', servico.id);
+
+  if (error) {
+    console.error(error);
+    alert('Não foi possível excluir. Tente de novo.');
+    return;
+  }
+
+  cartao.remove();
+  salvarOrdem(); // fecha o "buraco" na numeração
+}
+
+// Atualiza a parte de cima do cartão (nome, "1 hora · R$ 40,00" e o selo)
+function atualizarResumoServico(cartao, servico) {
+  cartao.querySelector('.sc-nome').textContent = servico.nome || 'Novo serviço';
+  cartao.querySelector('.sc-detalhe').textContent =
+    `${formatarDuracao(servico.duracao_minutos)} · ${formatarPreco(servico.preco)}`;
+
+  const selo = cartao.querySelector('.sc-selo');
+  selo.textContent = servico.ativo ? 'No site' : 'Oculto';
+  selo.classList.toggle('selo-apagado', !servico.ativo);
+  cartao.classList.toggle('inativo', !servico.ativo);
+}
+
+async function salvarServico(cartao, servico) {
+  const form = cartao.querySelector('form');
   const status = form.querySelector('.form-status');
-  const botao = form.querySelector('button');
+  const botao = form.querySelector('button[type="submit"]');
   botao.disabled = true;
   status.className = 'form-status';
   status.textContent = 'Salvando...';
@@ -297,7 +631,7 @@ async function salvarServico(form, servico) {
     nome: form.elements.nome.value.trim(),
     duracao_minutos: Number(form.elements.duracao.value),
     preco: form.elements.preco.value === '' ? null : Number(form.elements.preco.value),
-    ordem: Number(form.elements.ordem.value),
+    ordem: servico.ordem, // a posição agora muda pelas setas
     ativo: form.elements.ativo.checked,
   };
 
@@ -324,17 +658,20 @@ async function salvarServico(form, servico) {
     return;
   }
 
-  form.classList.toggle('inativo', !dados.ativo);
+  Object.assign(servico, dados); // guarda os valores novos no objeto do serviço
+  atualizarResumoServico(cartao, servico);
   status.textContent = '✓ Salvo';
 }
 
-// Botão "+ Novo serviço": um formulário em branco no fim da lista
+// Botão "+ Novo serviço": um cartão em branco, já aberto, no fim da lista
 document.querySelector('#botao-novo-servico').addEventListener('click', () => {
   const lista = document.querySelector('#lista-editar-servicos');
   const proximaPosicao = lista.children.length + 1;
-  const form = criarFormServico({ nome: '', duracao_minutos: 30, preco: null, ordem: proximaPosicao, ativo: true });
-  lista.appendChild(form);
-  form.elements.nome.focus();
+  const cartao = criarFormServico({ nome: '', duracao_minutos: 30, preco: null, ordem: proximaPosicao, ativo: true });
+  cartao.open = true;
+  lista.appendChild(cartao);
+  atualizarPosicoes();
+  cartao.querySelector('input[name="nome"]').focus();
 });
 
 // ===== HORÁRIOS DE TRABALHO =====
@@ -359,10 +696,11 @@ async function carregarSemana() {
   diasSalvos = horarios.map((h) => h.dia_semana);
 
   const lista = document.querySelector('#lista-semana');
-  lista.innerHTML = `
-    <div class="dia-semana-linha dia-semana-cabecalho">
-      <span>Dia</span><span>Abre às</span><span>Último início</span>
-    </div>`;
+  lista.innerHTML = '';
+
+  // Selo do topo: "5 dias abertos"
+  document.querySelector('#resumo-semana').textContent =
+    `${horarios.length} ${horarios.length === 1 ? 'dia aberto' : 'dias abertos'}`;
 
   NOMES_DIAS.forEach((nome, numero) => {
     // .find = procura o horário deste dia (undefined se estiver fechado)
@@ -372,9 +710,17 @@ async function carregarSemana() {
     linha.className = 'dia-semana-linha';
     linha.dataset.dia = numero;
     linha.innerHTML = `
-      <label class="form-check"><input type="checkbox" class="dia-aberto"> ${nome}</label>
-      <input type="time" class="dia-inicio" step="1800">
-      <input type="time" class="dia-ultimo" step="1800">`;
+      <label class="interruptor">
+        <input type="checkbox" class="dia-aberto">
+        <span class="interruptor-trilho"></span>
+      </label>
+      <span class="dia-nome">${nome}</span>
+      <div class="dia-horas">
+        <label class="hora"><small>Abre</small><input type="time" class="dia-inicio" step="1800"></label>
+        <span class="hora-ate">até</span>
+        <label class="hora"><small>Último início</small><input type="time" class="dia-ultimo" step="1800"></label>
+      </div>
+      <span class="dia-fechado">Fechado</span>`;
 
     const aberto = linha.querySelector('.dia-aberto');
     const inicio = linha.querySelector('.dia-inicio');
@@ -385,11 +731,8 @@ async function carregarSemana() {
     inicio.value = horario ? horario.hora_inicio.slice(0, 5) : '09:00';
     ultimo.value = horario ? horario.ultimo_inicio.slice(0, 5) : '20:00';
 
-    // Dia fechado: horas ficam desativadas
-    const atualizar = () => {
-      inicio.disabled = !aberto.checked;
-      ultimo.disabled = !aberto.checked;
-    };
+    // Dia fechado: a classe "fechado" troca as horas pelo texto "Fechado" (o CSS faz isso)
+    const atualizar = () => linha.classList.toggle('fechado', !aberto.checked);
     aberto.addEventListener('change', atualizar);
     atualizar();
 
@@ -472,45 +815,29 @@ async function carregarFolgas() {
 
   lista.innerHTML = '';
   folgas.forEach((folga) => {
+    // T12:00 = meio-dia, para o fuso não "voltar" a data um dia
+    const data = new Date(`${folga.data}T12:00:00`);
+
     const item = document.createElement('div');
     item.className = 'folga';
-    item.innerHTML = `<div><strong></strong><br><span></span></div>
-      <button class="botao-cancelar">Remover</button>`;
+    item.innerHTML = `
+      <div class="folga-data">
+        <strong>${data.getDate()}</strong>
+        <span>${data.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span>
+      </div>
+      <div class="folga-info">
+        <strong>${data.toLocaleDateString('pt-BR', { weekday: 'long' })}</strong>
+        <span class="folga-motivo"></span>
+      </div>
+      <button class="botao-icone" aria-label="Remover folga" title="Remover folga">${ICONE_LIXEIRA}</button>`;
 
-    // T12:00 = meio-dia, para o fuso não "voltar" a data um dia
-    item.querySelector('strong').textContent = new Date(`${folga.data}T12:00:00`)
-      .toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-    item.querySelector('span').textContent = folga.motivo || 'Sem motivo';
+    // O motivo foi digitado por alguém: entra com textContent (seguro)
+    item.querySelector('.folga-motivo').textContent = folga.motivo || 'Sem motivo';
     item.querySelector('button').addEventListener('click', () => removerFolga(folga.data));
 
     lista.appendChild(item);
   });
 }
-
-document.querySelector('#form-folga').addEventListener('submit', async (evento) => {
-  evento.preventDefault();
-  const form = evento.target;
-  const status = document.querySelector('#folga-status');
-  status.className = 'form-status';
-
-  const { error } = await db.from('folgas').insert({
-    estabelecimento_id: estabelecimento.id,
-    data: form.elements.data.value,
-    motivo: form.elements.motivo.value.trim() || null,
-  });
-
-  if (error) {
-    console.error(error);
-    status.className = 'form-status erro';
-    // 23505 = código do Postgres para "valor repetido" (a regra unique)
-    status.textContent = error.code === '23505' ? 'Essa data já é folga.' : 'Erro ao salvar.';
-    return;
-  }
-
-  form.reset(); // limpa os campos
-  status.textContent = '✓ Folga adicionada';
-  carregarFolgas();
-});
 
 async function removerFolga(data) {
   if (!confirm('Remover esta folga? O dia volta a aceitar agendamentos.')) return;
