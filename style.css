@@ -294,12 +294,17 @@ button {
   color: var(--texto-suave);
 }
 
-/* ===== Horários (lista vertical) =====
-   <button class="horario">11:00 – 12:00</button> */
+/* ===== Horários (grade de 3 colunas) =====
+   <button class="horario">11:00</button> */
 .lista-horarios {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
+}
+
+/* O aviso "Carregando..." ocupa a linha inteira da grade */
+.lista-horarios .aviso {
+  grid-column: 1 / -1;
 }
 
 .horario {
@@ -552,8 +557,10 @@ button {
 .escondido {
   display: none;
 }
+
 /* ===== Efeito ao passar o mouse (só em aparelhos com mouse) ===== */
 @media (hover: hover) {
+
   .servico:hover,
   .dia:not(:disabled):hover,
   .horario:hover {
@@ -608,15 +615,9 @@ button {
     padding: 16px 32px 28px;
   }
 
-  /* Horários em 2 colunas: aproveita a largura do PC */
+  /* Horários em 4 colunas: aproveita a largura do PC */
   .lista-horarios {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-
-  /* O aviso "Carregando..." ocupa as 2 colunas */
-  .lista-horarios .aviso {
-    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, 1fr);
   }
 
   /* No PC o quadradinho ficaria enorme: altura fixa e menor */
@@ -631,4 +632,295 @@ button {
     scrollbar-width: thin;
     scrollbar-color: var(--borda) transparent;
   }
+}
+
+/* ===== PAINEL DO BARBEIRO ===== */
+/* Topo do painel: título à esquerda, "Sair" à direita */
+.painel-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.painel-topo h2 {
+  margin-top: 2px;
+}
+
+/* No login, o rodapé escuro vira formulário: deixa o texto dos campos escuro */
+#form-login .campo {
+  text-align: left;
+}
+/* ----- Agenda do dia ----- */
+.agenda-dia {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.agenda-dia h3 {
+  font-size: 1.1rem;
+}
+
+.agenda-dia h3::first-letter {
+  text-transform: uppercase;
+}
+
+.agenda-hoje {
+  background: none;
+  border: none;
+  color: var(--dourado);
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+
+.lista-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Um cartão por agendamento:
+   <div class="agendamento">
+     <div class="agendamento-hora">09:00<span>10:00</span></div>
+     <div class="agendamento-info">nome, serviço, WhatsApp</div>
+     <button class="botao-cancelar">Cancelar</button>
+   </div> */
+.agendamento {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  background: var(--cartao);
+  border-radius: var(--raio);
+  border-left: 4px solid var(--dourado);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.agendamento-hora {
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+  font-size: 1.1rem;
+  min-width: 56px;
+}
+
+.agendamento-hora span {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.agendamento-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agendamento-info a {
+  color: var(--whatsapp);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.botao-cancelar {
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid var(--erro);
+  color: var(--erro);
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+/* Cancelado: fica apagado e riscado */
+.agendamento.cancelado {
+  opacity: 0.5;
+  border-left-color: var(--borda);
+}
+
+.agendamento.cancelado .agendamento-hora {
+  text-decoration: line-through;
+}
+
+/* ----- Abas do painel ----- */
+.abas {
+  display: flex;
+  gap: 8px;
+  padding: 0 20px 12px;
+}
+
+.aba {
+  flex: 1;
+  padding: 10px;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 999px; /* formato de pílula */
+  color: var(--texto);
+}
+
+.aba.ativa {
+  background: var(--escuro);
+  border-color: var(--escuro);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ----- Editar serviços ----- */
+.lista-editar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.form-editar {
+  background: var(--cartao);
+  border-radius: var(--raio);
+  padding: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-editar.inativo {
+  opacity: 0.6;
+}
+
+/* Rótulo em cima, campo embaixo */
+.mini-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.mini-campo input {
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  font-size: 1rem;
+  color: var(--texto);
+  width: 100%;
+}
+
+.mini-campo input:focus {
+  outline: none;
+  border-color: var(--dourado);
+}
+
+/* Duração, preço e posição lado a lado */
+.form-linha {
+  display: grid;
+  grid-template-columns: 1fr 1fr 80px;
+  gap: 10px;
+}
+
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--dourado);
+}
+
+.form-rodape {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-rodape .botao-principal {
+  width: auto;
+  padding: 10px 24px;
+  font-size: 0.95rem;
+}
+
+.form-status {
+  font-size: 0.9rem;
+  color: var(--sucesso);
+}
+
+.form-status.erro {
+  color: var(--erro);
+  margin: 0;
+}
+
+/* ----- Horários e folgas ----- */
+.abas .aba {
+  font-size: 0.9rem;
+  padding: 10px 6px;
+}
+
+.secao-titulo {
+  font-size: 1.1rem;
+  margin-top: 8px;
+}
+
+.secao-titulo + .tela-subtitulo {
+  margin-bottom: 12px;
+}
+
+#form-semana {
+  margin-bottom: 28px;
+}
+
+/* Uma linha por dia: [✓ Terça] [09:00] [20:00] */
+.dia-semana-linha {
+  display: grid;
+  grid-template-columns: 1fr 96px 96px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.dia-semana-cabecalho {
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.dia-semana-linha input[type="time"] {
+  padding: 8px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  font-size: 0.95rem;
+  width: 100%;
+}
+
+.dia-semana-linha input[type="time"]:disabled {
+  opacity: 0.3;
+}
+
+.folga-linha {
+  grid-template-columns: 1fr 1fr;
+}
+
+.folga {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--cartao);
+  border-radius: var(--raio);
+}
+
+.folga span {
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+
+.folga strong::first-letter {
+  text-transform: uppercase;
 }
