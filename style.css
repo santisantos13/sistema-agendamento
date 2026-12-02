@@ -552,8 +552,10 @@ button {
 .escondido {
   display: none;
 }
+
 /* ===== Efeito ao passar o mouse (só em aparelhos com mouse) ===== */
 @media (hover: hover) {
+
   .servico:hover,
   .dia:not(:disabled):hover,
   .horario:hover {
@@ -631,4 +633,21 @@ button {
     scrollbar-width: thin;
     scrollbar-color: var(--borda) transparent;
   }
+}
+
+/* ===== PAINEL DO BARBEIRO ===== */
+/* Topo do painel: título à esquerda, "Sair" à direita */
+.painel-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.painel-topo h2 {
+  margin-top: 2px;
+}
+
+/* No login, o rodapé escuro vira formulário: deixa o texto dos campos escuro */
+#form-login .campo {
+  text-align: left;
 }

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel do barbeiro</title>
+  <!-- Reaproveita o mesmo CSS do site do cliente -->
+  <link rel="stylesheet" href="style.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="painel.js" defer></script>
+</head>
+
+<body>
+  <!-- ===== TELA 1: LOGIN ===== -->
+  <section class="tela tela-escura" id="tela-login">
+    <div class="inicio-conteudo">
+      <img class="logo" src="img/logo.webp" alt="Logo da barbearia">
+      <h1>Painel do barbeiro</h1>
+      <p class="slogan">Área restrita</p>
+    </div>
+
+    <form class="inicio-rodape" id="form-login">
+      <label class="campo">
+        <span class="campo-icone">✉️</span>
+        <span class="campo-texto">
+          <span class="campo-rotulo">E-mail</span>
+          <input type="email" id="login-email" autocomplete="username" required>
+        </span>
+      </label>
+
+      <label class="campo">
+        <span class="campo-icone">🔒</span>
+        <span class="campo-texto">
+          <span class="campo-rotulo">Senha</span>
+          <input type="password" id="login-senha" autocomplete="current-password" required>
+        </span>
+      </label>
+
+      <p class="erro escondido" id="login-erro"></p>
+      <button type="submit" class="botao-principal" id="botao-entrar">Entrar</button>
+    </form>
+  </section>
+
+  <!-- ===== TELA 2: PAINEL (por enquanto só a "casca") ===== -->
+  <section class="tela" id="tela-painel">
+    <div class="tela-topo painel-topo">
+      <div>
+        <p class="tela-subtitulo">Olá! Você está no painel de</p>
+        <h2 id="painel-nome">...</h2>
+      </div>
+      <button class="botao-voltar" id="botao-sair">Sair</button>
+    </div>
+
+    <div class="tela-corpo">
+      <p class="aviso">A agenda vai aparecer aqui no próximo passo.</p>
+    </div>
+  </section>
+</body>
+
+</html>
